@@ -1,0 +1,42 @@
+name: Identity Service CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-validate:
+    runs-on: ubuntu-latest
+    
+    env:
+      # We wrap this in quotes because of the space in your file name
+      SOLUTION_PATH: "Identity Service.slnx"
+      DOCKERFILE_PATH: "Dockerfile"
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore Dependencies
+        # Using quotes around the variable so Linux handles the space properly
+        run: dotnet restore "${{ env.SOLUTION_PATH }}"
+
+      - name: Build Application
+        run: dotnet build "${{ env.SOLUTION_PATH }}" --no-restore -c Release
+
+      - name: Run Unit Tests
+        run: dotnet test "${{ env.SOLUTION_PATH }}" --no-build --verbosity normal -c Release
+
+      - name: Verify Docker Build
+        run: docker build -t vanrental-identity:ci-test -f ${{ env.DOCKERFILE_PATH }} .

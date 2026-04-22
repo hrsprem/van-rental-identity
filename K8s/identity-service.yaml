@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-service
+spec:
+  # LoadBalancer automatically maps a port on your local machine to the cluster
+  type: LoadBalancer 
+  selector:
+    app: identity-service
+  ports:
+    - protocol: TCP
+      port: 8080          # The port the Service exposes
+      targetPort: 8080    # The port your container is listening on
