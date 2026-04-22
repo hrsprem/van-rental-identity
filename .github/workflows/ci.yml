@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [ "main" ]
 
+# CRITICAL ARCHITECTURE ADDITION: 
+# These permissions are required for the GitHub runner to request an OIDC JWT token.
+permissions:
+  id-token: write
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -15,13 +21,25 @@ jobs:
     runs-on: ubuntu-latest
     
     env:
-      # We wrap this in quotes because of the space in your file name
       SOLUTION_PATH: "Identity Service.slnx"
       DOCKERFILE_PATH: "Dockerfile"
+      AWS_REGION: "ap-south-1" # Targeting Mumbai
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+
+      # --- NEW CLOUD AUTHENTICATION BLOCK ---
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::341461561841:role/GitHubActionsDeployRole
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify AWS Identity
+        # This is our test ping. It will output the assumed role in the GitHub logs.
+        run: aws sts get-caller-identity
+      # --------------------------------------
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
@@ -29,7 +47,6 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Restore Dependencies
-        # Using quotes around the variable so Linux handles the space properly
         run: dotnet restore "${{ env.SOLUTION_PATH }}"
 
       - name: Build Application
